@@ -85,6 +85,9 @@ class UNet(nn.Module):
         x = self.dec1(torch.cat([x, x1], dim=1))
 
         #return torch.sigmoid(self.final(x))
-        x = self.final(x)
-        x = F.interpolate(x, size=(150, 150), mode='bilinear', align_corners=False)
-        return torch.sigmoid(x)
+        #x = self.final(x)
+        #x = F.interpolate(x, size=(150, 150), mode='bilinear', align_corners=False)
+        x = F.pad(x, (5, 5, 5, 5), mode='reflect')   # 150 -> 160, divisible by 16
+        x = self.final(x)  
+        #return torch.sigmoid(x)
+        return torch.sigmoid(x[:, :, 5:-5, 5:-5])  # back to 150 x 150, no resize
