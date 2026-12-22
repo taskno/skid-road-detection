@@ -67,6 +67,9 @@ The repository is a collection of UNet and two variations (SAM2-UNet, SAM2-UNeXT
 ```python evaluation/eval.py```
 
 ## Model Zoo
+Lower Austria training and test datasets for GS, DSM, DTM, Roughness, Slope, and corresponding masks with size of 3m, 4m and 6m are publicly available. In addition, trained 12 models are also published as follows:
+
+Özkan, T. et al.(2026). Skid roads in Lower Austria: training tiles and trained segmentation models [Dataset]. Zenodo. https://doi.org/10.5281/zenodo.25497032
 
 ## Citation
 *Özkan, T., Gasica, T.A., Bienz, R., Zeiner, R., Hofstätter, M., Pfeifer, N., Hollaus, M. **Skid Road Detection from ALS point clouds...**, 2026
