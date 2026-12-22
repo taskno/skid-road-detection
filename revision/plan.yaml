@@ -1,0 +1,68 @@
+# Configuration for revision/run_plan.py. Edit the paths, then run
+#   python revision/run_plan.py --plan revision/plan.yaml --list
+
+python: python
+
+paths:
+  data: data                         # relative paths are relative to the repository root
+  runs: runs                         # one sub-folder per run is created here
+  sam2unet_repo: networks/SAM2-UNet   # pinned submodule 5be42a1
+  sam2unext_repo: networks/SAM2-UNeXT # pinned submodule 1a5e8ea
+  # Pretrained weights used for the original runs. Only training needs them; prediction
+  # loads everything from the trained checkpoint.
+  hiera: networks/SAM2-UNeXT/pretrained/sam2_hiera_large.pt   # SAM2 (not SAM2.1) Hiera-L; used by SAM2-UNet and SAM2-UNeXT
+  dinov2: networks/SAM2-UNeXT/pretrained/model.safetensors    # DINOv2 ViT-L/14 for timm (vit_large_patch14_dinov2), SAM2-UNeXT only
+
+settings:
+  width: 3m                    # winner under the width-neutral centreline metrics (step 3)
+  inputs_width: 6m             # input-raster comparison stays at 6 m, where the original models exist
+  loss_widths: [3m, 6m]        # shared-loss ablation at both ends (R1.2: does the width effect depend on the loss?)
+  unet_long_epochs: 150        # UNet convergence check (early stopping never triggered at 20 epochs)
+  unet_epochs: 150             # all other UNet runs: up to 150 epochs, early stopping decides
+  sam2_long_epochs: 40         # SAM2 convergence check (SAM2-UNet and SAM2-UNeXT, LA, width)
+  sam2unet_epochs: 20          # regular SAM2 runs: developers' default; change only if the check shows a gain
+  sam2unext_epochs: 20
+  common_reference: masks_3m   # every model is scored against this
+  sam2unet_batch_size: 12      # CHECK the original logs: 12 (manuscript) or 20 (README)
+  unet_select: best            # best or final; decide once for all UNet runs
+  num_workers: 8               # lower on Windows if the data loader hangs
+  train_part: train_set        # sub-folder names inside every dataset root
+  test_part: test_set
+
+splits:                        # folder names under paths.data
+  LA: LA                       # your existing Lower Austria folder (train_set/, test_set/), unchanged
+  AG: AG                       # your existing Aargau folder, unchanged
+  COMB: COMB                   # make_splits.py --mode union (or your original combined folder)
+  LA_loso: [LA_loso_site1, LA_loso_site2, LA_loso_site3]   # make_splits.py --mode loso (sites from locate_tiles.py)
+  AG_blocks: AG_blocks         # make_splits.py --mode blocks; needs Aargau tile coordinates (runs are skipped until it exists)
+  LA_val: LA_val               # make_splits.py --mode val (learning-rate sweep)
+
+inputs: [images_slope, images_rough, images_dsm, images_dtm]   # GS is "images"
+
+lr_sweep: [0.0001, 0.0003, 0.001]   # SAM2-UNet on LA_val; 0.001 is the default
+
+# Original checkpoints to re-predict with raw probabilities (no retraining).
+# Add the 12 SAM2 models, the combined model and the 4 input-raster models.
+# test_on lists the datasets whose test_set is predicted: both regions for the
+# region and combined models (own test + transfer test), own only for inputs.
+existing:
+  - {id: orig_sam2unet_LA_3m, arch: sam2unet, split: LA, train_width: 3m, test_on: [LA, AG], checkpoint: models/SAM2UNet_LA_3m/SAM2-UNet-20.pth}
+  - {id: orig_sam2unet_LA_4m, arch: sam2unet, split: LA, train_width: 4m, test_on: [LA, AG], checkpoint: models/SAM2UNet_LA_4m/SAM2-UNet-20.pth}
+  - {id: orig_sam2unet_LA_6m, arch: sam2unet, split: LA, train_width: 6m, test_on: [LA, AG], checkpoint: models/SAM2UNet_LA_6m/SAM2-UNet-20.pth}  
+  - {id: orig_sam2unet_AG_3m, arch: sam2unet, split: AG, train_width: 3m, test_on: [LA, AG], checkpoint: models/SAM2UNet_AG_3m/SAM2-UNet-20.pth}
+  - {id: orig_sam2unet_AG_4m, arch: sam2unet, split: AG, train_width: 4m, test_on: [LA, AG], checkpoint: models/SAM2UNet_AG_4m/SAM2-UNet-20.pth}
+  - {id: orig_sam2unet_AG_6m, arch: sam2unet, split: AG, train_width: 6m, test_on: [LA, AG], checkpoint: models/SAM2UNet_AG_6m/SAM2-UNet-20.pth}
+  # 6 SAM2-UNeXT models, same pattern
+  - {id: orig_sam2unext_LA_3m, arch: sam2unext, split: LA, train_width: 3m, test_on: [LA, AG], checkpoint: models/SAM2UNeXT_LA_3m/SAM2-UNeXT-20.pth}
+  - {id: orig_sam2unext_LA_4m, arch: sam2unext, split: LA, train_width: 4m, test_on: [LA, AG], checkpoint: models/SAM2UNeXT_LA_4m/SAM2-UNeXT-20.pth}
+  - {id: orig_sam2unext_LA_6m, arch: sam2unext, split: LA, train_width: 6m, test_on: [LA, AG], checkpoint: models/SAM2UNeXT_LA_6m/SAM2-UNeXT-20.pth} 
+  - {id: orig_sam2unext_AG_3m, arch: sam2unext, split: AG, train_width: 3m, test_on: [LA, AG], checkpoint: models/SAM2UNeXT_AG_3m/SAM2-UNeXT-20.pth}
+  - {id: orig_sam2unext_AG_4m, arch: sam2unext, split: AG, train_width: 4m, test_on: [LA, AG], checkpoint: models/SAM2UNeXT_AG_4m/SAM2-UNeXT-20.pth}
+  - {id: orig_sam2unext_AG_6m, arch: sam2unext, split: AG, train_width: 6m, test_on: [LA, AG], checkpoint: models/SAM2UNeXT_AG_6m/SAM2-UNeXT-20.pth}
+  # combined model, tested on both regions separately
+  - {id: orig_sam2unext_COMB_6m, arch: sam2unext, split: COMB, train_width: 6m, test_on: [LA, AG], checkpoint: models/SAM2UNeXT_COMB_6m/SAM2-UNeXT-20.pth}
+  # 4 input-raster models (LA only; Aargau has no such rasters)
+  - {id: orig_sam2unext_LA_6m_slope, arch: sam2unext, split: LA, train_width: 6m, images: images_slope, checkpoint: models/SAM2UNeXT_LA_6m_slope/SAM2-UNeXT-20.pth}
+  - {id: orig_sam2unext_LA_6m_rough, arch: sam2unext, split: LA, train_width: 6m, images: images_rough, checkpoint: models/SAM2UNeXT_LA_6m_rough/SAM2-UNeXT-20.pth}
+  - {id: orig_sam2unext_LA_6m_dsm,   arch: sam2unext, split: LA, train_width: 6m, images: images_dsm,   checkpoint: models/SAM2UNeXT_LA_6m_dsm/SAM2-UNeXT-20.pth}
+  - {id: orig_sam2unext_LA_6m_dtm,   arch: sam2unext, split: LA, train_width: 6m, images: images_dtm,   checkpoint: models/SAM2UNeXT_LA_6m_dtm/SAM2-UNeXT-20.pth}
